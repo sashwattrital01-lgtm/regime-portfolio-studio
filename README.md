@@ -18,6 +18,19 @@ flowchart LR
     API --> UI[Interactive dashboard: regime detection, weight controls, backtest results]
 ```
 
+## UI / Dashboard Preview
+
+![Regime-Aware Portfolio Optimizer Dashboard](docs/assets/dashboard-preview.svg)
+
+The interactive dashboard (`web/index.html`) connects to the FastAPI service at `http://localhost:8000` and provides:
+
+- **KPI cards** with tabular-nums monospace formatting for expected return, volatility, Sharpe ratio
+- **Method, risk aversion, min/max weight controls** with live optimization
+- **Walk-forward backtest results** with total return, annualized return, max drawdown, VaR 95%
+- **Optimal weights table** with asset-level allocations
+- **CSV and PDF export** tied to the active run ID
+- **Dark/light mode support** with high-contrast institutional styling
+
 ## Financial Math Policy
 Weighted returns and fees use exact `Decimal` and integer basis points end-to-end. Portfolio optimization and backtesting use float64 linear algebra with Decimal-rounded reporting. No unrounded float currency math for displayed values.
 
