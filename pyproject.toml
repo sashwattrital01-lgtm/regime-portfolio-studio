@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "regime-portfolio-studio"
+version = "0.1.0"
+description = "Factor & regime-aware multi-asset portfolio optimization with walk-forward backtesting"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "pandas",
+    "scikit-learn",
+    "joblib",
+    "pyarrow",
+    "reportlab",
+    "yfinance",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

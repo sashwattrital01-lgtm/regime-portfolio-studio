@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Regime-Aware Portfolio Optimizer</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1019; color: #e5e7eb; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid #1f2937; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
+  .badge { font-size: 0.75rem; padding: 2px 8px; border: 1px solid #374151; border-radius: 999px; color: #9ca3af; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #9ca3af; margin: 0 0 8px 0; }
+  .big { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.75rem; font-weight: 700; color: #fbbf24; }
+  .delta { font-size: 0.875rem; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .delta.up { color: #22c55e; } .delta.down { color: #ef4444; }
+  .section { margin-bottom: 24px; }
+  .section-title { font-size: 1rem; font-weight: 600; margin-bottom: 12px; color: #f3f4f6; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1f2937; }
+  th { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #9ca3af; font-size: 0.75rem; text-transform: uppercase; }
+  td.num { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+  .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  label { font-size: 0.8rem; color: #9ca3af; display: flex; flex-direction: column; gap: 4px; }
+  input[type=range] { width: 160px; accent-color: #fbbf24; }
+  input[type=number] { width: 100px; background: #0b1019; border: 1px solid #374151; color: #e5e7eb; border-radius: 6px; padding: 4px 8px; }
+  input[type=text] { width: 140px; background: #0b1019; border: 1px solid #374151; color: #e5e7eb; border-radius: 6px; padding: 4px 8px; }
+  button { background: #1f2937; border: 1px solid #374151; color: #e5e7eb; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+  button:hover { background: #374151; }
+  button.primary { background: #f59e0b; color: #000; border-color: #f59e0b; }
+  button.primary:hover { background: #d97706; }
+  .row-badge { font-size: 0.75rem; padding: 1px 6px; border-radius: 6px; }
+  .regime-high { background: #7f1d1d; color: #fca5a5; } .regime-normal { background: #1e3a5c; color: #bfdbfe; } .regime-low { background: #14532d; color: #86efac; }
+  footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #1f2937; font-size: 0.75rem; color: #6b7280; }
+  .hidden { display: none !important; }
+  #skeleton { display: block; }
+  #error { display: none; color: #ef4444; background: #7f1d1d; padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Regime-Aware Portfolio Optimizer</h1>
+      <div class="badge">Exact Decimal &middot; Basis points &middot; v0.1.0</div>
+    </div>
+    <div class="badge">Non-advisory &mdash; demo data</div>
+  </header>
+
+  <div id="skeleton">
+    <div class="grid">
+      <div class="card"><h2>Expected Return</h2><div class="big" id="kpi-return">-</div></div>
+      <div class="card"><h2>Volatility</h2><div class="big" id="kpi-vol">-</div></div>
+      <div class="card"><h2>Sharpe Ratio</h2><div class="big" id="kpi-sharpe">-</div></div>
+      <div class="card"><h2>Regime</h2><div class="big" id="kpi-regime">-</div></div>
+    </div>
+  </div>
+
+  <div id="error" class="hidden"></div>
+
+  <div class="section controls">
+    <label>Method
+      <select id="method" style="background:#0b1019;color:#e5e7eb;border:1px solid #374151;border-radius:6px;padding:4px 8px;">
+        <option value="mean_variance">Mean-Variance</option>
+        <option value="risk_parity">Risk Parity</option>
+      </select>
+    </label>
+    <label>Risk aversion
+      <input type="range" id="risk-aversion" min="0.1" max="5.0" step="0.1" value="1.0" />
+      <span id="risk-aversion-val">1.0</span>
+    </label>
+    <label>Min weight
+      <input type="number" id="min-weight" value="0" min="0" max="1" step="0.05" />
+    </label>
+    <label>Max weight
+      <input type="number" id="max-weight" value="0.5" min="0" max="1" step="0.05" />
+    </label>
+    <button class="primary" id="btn-ingest">Ingest Market Data</button>
+    <button class="primary" id="btn-optimize">Optimize Portfolio</button>
+    <button id="btn-backtest">Run Backtest</button>
+    <button id="btn-csv">Export CSV</button>
+    <button id="btn-pdf">Export PDF</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Walk-Forward Backtest Results</div>
+    <div class="grid" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="card">
+        <h2>Total Return</h2>
+        <div class="big" id="bt-total">-</div>
+      </div>
+      <div class="card">
+        <h2>Annualized Return</h2>
+        <div class="big" id="bt-ann">-</div>
+      </div>
+      <div class="card">
+        <h2>Max Drawdown</h2>
+        <div class="big" id="bt-mdd">-</div>
+      </div>
+      <div class="card">
+        <h2>VaR 95%</h2>
+        <div class="big" id="bt-var">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Optimal Weights</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Asset</th>
+          <th class="num">Weight</th>
+          <th class="num">Weight (%)</th>
+        </tr>
+      </thead>
+      <tbody id="weights-table"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Model outputs and backtest metrics are analytical demonstrations only&mdash;not investment advice.
+    All portfolio math uses exact Decimal / basis-point arithmetic end-to-end.
+  </footer>
+</div>
+
+<script>
+const API = window.location.origin;
+
+const $ = (id) => document.getElementById(id);
+const pct = (v) => (v * 100).toFixed(2) + "%";
+const money = (v) => new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+
+function show(selector, val){ document.querySelector(selector).textContent = val; }
+
+async function loadCatalog(){
+  const r = await fetch(`${API}/v1/catalog`);
+  const c = await r.json();
+  console.log("catalog", c);
+}
+
+async function ingest(){
+  const r = await fetch(`${API}/v1/ingest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tickers: ["SPY","TLT","GLD","BIL"], start: "2020-01-01", end: "2024-12-31", transform_version: "v1" }),
+  });
+  if (!r.ok) throw new Error("Ingest failed");
+  return await r.json();
+}
+
+async function optimize(){
+  const r = await fetch(`${API}/v1/optimize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tickers: ["SPY","TLT","GLD","BIL"],
+      method: $("method").value,
+      risk_aversion: parseFloat($("risk-aversion").value),
+      min_weight: parseFloat($("min-weight").value),
+      max_weight: parseFloat($("max-weight").value),
+      lookback: 252,
+    }),
+  });
+  if (!r.ok) throw new Error("Optimize failed");
+  return await r.json();
+}
+
+async function backtest(){
+  const r = await fetch(`${API}/v1/backtest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tickers: ["SPY","TLT","GLD","BIL"],
+      method: $("method").value,
+      lookback: 252,
+      rebalance_days: 21,
+      transaction_cost_bps: 5,
+    }),
+  });
+  if (!r.ok) throw new Error("Backtest failed");
+  return await r.json();
+}
+
+async function init(){
+  try {
+    $("skeleton").style.display = "none";
+    await loadCatalog();
+  } catch (e) {
+    const err = $("error");
+    err.style.display = "block";
+    err.textContent = "API not running. Start uvicorn and ingest market data first.";
+    console.error(e);
+  }
+}
+
+function renderWeights(weights){
+  const tbody = $("weights-table");
+  tbody.innerHTML = "";
+  Object.entries(weights).forEach(([asset, w]) => {
+    tbody.innerHTML += `<tr>
+      <td>${asset}</td>
+      <td class="num">${w.toFixed(4)}</td>
+      <td class="num">${pct(w)}</td>
+    </tr>`;
+  });
+}
+
+function renderKPIs(opt){
+  show("#kpi-return", pct(opt.expected_return));
+  show("#kpi-vol", pct(opt.volatility));
+  show("#kpi-sharpe", opt.sharpe.toFixed(2));
+  const regimeClass = opt.regime === "high_vol" ? "regime-high" : opt.regime === "low_vol" ? "regime-low" : "regime-normal";
+  show("#kpi-regime", opt.regime.replace("_", " ").toUpperCase());
+  $("kpi-regime").className = "big " + regimeClass;
+  renderWeights(opt.weights);
+}
+
+function renderBT(bt){
+  show("#bt-total", pct(bt.total_return));
+  show("#bt-ann", pct(bt.annualized_return));
+  show("#bt-mdd", pct(bt.max_drawdown));
+  show("#bt-var", pct(bt.var_95));
+}
+
+$("btn-ingest").onclick = async () => {
+  const btn = $("btn-ingest");
+  btn.disabled = true; btn.textContent = "Ingesting...";
+  try { await ingest(); btn.textContent = "Ingested"; }
+  catch(e) { btn.textContent = "Ingest Market Data"; alert(e.message); }
+  btn.disabled = false;
+};
+
+$("btn-optimize").onclick = async () => {
+  const btn = $("btn-optimize");
+  btn.disabled = true; btn.textContent = "Optimizing...";
+  try {
+    const opt = await optimize();
+    renderKPIs(opt);
+    btn.textContent = "Optimized";
+  } catch(e) { btn.textContent = "Optimize Portfolio"; alert(e.message); }
+  btn.disabled = false;
+};
+
+$("btn-backtest").onclick = async () => {
+  const btn = $("btn-backtest");
+  btn.disabled = true; btn.textContent = "Backtesting...";
+  try {
+    const bt = await backtest();
+    renderBT(bt);
+    btn.textContent = "Backtested";
+  } catch(e) { btn.textContent = "Run Backtest"; alert(e.message); }
+  btn.disabled = false;
+};
+
+$("btn-csv").onclick = () => { window.location.href = `${API}/v1/report.csv`; };
+$("btn-pdf").onclick = () => { window.location.href = `${API}/v1/report.pdf`; };
+$("risk-aversion").oninput = (e) => { $("risk-aversion-val").textContent = e.target.value; };
+
+init();
+</script>
+</body>
+</html>

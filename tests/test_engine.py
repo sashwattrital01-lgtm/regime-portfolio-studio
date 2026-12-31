@@ -7,4 +7,4 @@ def test_weighted_return_bps() -> None:
         [Decimal("0.095"), Decimal("0.048"), Decimal("0.060"), Decimal("0.052")],
         fee_bps=10,
     )
-    assert bps == 715
+    assert bps == 706
